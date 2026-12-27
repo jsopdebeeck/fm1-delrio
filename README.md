@@ -7,7 +7,7 @@ own page, with its toques and the capoeira's bateria (the medio and the viola, p
 two drones, **the tanpura** and **the shruti box**, sound alone or under the rhythm.
 
 By Jess Del Rio. Its splash screen says DEL RIO; its USB name is "FM-1 DelRio", its identity FM-1_48 and the version
-(FM-1_48010002 is 1.0.2).
+(FM-1_48010003 is 1.0.3).
 
 ![Four of the firmware's screens: the djembe's steps in HEARTBEAT, the capoeira's bateria in RODA ANGOLA, the gunga's SOUND page, and the tanpura playing](docs/img/screens.png)
 
@@ -30,7 +30,7 @@ in three letters; a page of large sliders. [All the screens](docs/img/all-screen
   the last, none. A bar has 2 to 8 beats of 2, 3 or 4 steps; when it is longer than the 16 keys, they follow the step
   sounding.
 - **PLAY loops the rhythm; REC records what you play on the black keys**, each stroke onto the nearest step, over
-  what is there. From a stop, a bar is counted in first. The sequencer runs in the audio interrupt, to the sample.
+  what is there. From a stop, a bar is counted in first (SETUP, COUNT-IN: never, for REC, or always, PLAY too). The sequencer runs in the audio interrupt, to the sample.
 - **Everything changes on the bar.** A rhythm chosen while one plays comes in on the next bar's first beat (NEXT under
   its name as it is chosen; till then its name at the top and its time signature in the accent). PLAY while playing stops on the next bar's first beat, its strokes the last (PLAY
   blinks, a white square in the footer); PLAY again stops at once. A tempo set while playing glides there over a bar;
@@ -40,7 +40,9 @@ in three letters; a page of large sliders. [All the screens](docs/img/all-screen
   jembe piece raises it (BPM in the accent, SEQ lit). OCT− or OCT+, or SEQ held again, keep the tempo reached; KNOB 1
   or tapping end the rise at the tempo they set; stopped, or another rhythm come in, the rhythm is back at its own.
 - **32 rhythms, grouped by their beats, and places for your own.** ALGORITHM chooses the beats; PRESETS goes round the
-  rhythms with those beats, each coming as it is written, then yours; an empty place is not shown.
+  rhythms with those beats, each coming as it is written, then yours; an empty place is not shown. A rhythm
+  you change stays changed until the FM-1 is off, an amber dot beside its name until SAVE puts it in a FREE place; LFO's
+  list, LFO held on it, brings it back as it is written.
 - **SAVE keeps the tempo and the sounds, and a changed rhythm where you choose.** It lists the FREE places, 7 for the
   kit and 2 for the berimbau, each for a rhythm of any beats, EMPTY or with its time signature. KNOB 3 goes through
   them; SAVE puts the rhythm there, over what it holds, and it plays on from there; a page button leaves it. The written rhythms
@@ -115,7 +117,7 @@ in three letters; a page of large sliders. [All the screens](docs/img/all-screen
   shown, in its colour. Under them, the page's instruments in three letters (DJE CAJ UDU CLA MAR TRI; GUN MED VIO
   CAX PAN ATA AGO RCO), always in their order: in their colour when they play in the rhythm, dark when not, white as
   they strike, grey muted; the one shown taller. A drone sounding under the rhythm: the rule under the name, in the
-  drone's colour. Counting in, the beats to go large on red, top right. The lists are white, a drone's presets in its
+  drone's colour. Counting in, the beats to go large, top right: on red for REC, on green for PLAY. The lists are white, a drone's presets in its
   colour, SAVE's places in the accent. What a knob (KNOB 1 to 4, PRESETS, ALGORITHM) or a button changes is said
   large for a second (a rhythm's name, a second and a half), in a panel under the name, no taller than what it says (the rest of the page stays
   in sight): its title (TEMPO, SWING, PRESET, BEATS, LEVEL...), its value under it, with its bar where it has a range;

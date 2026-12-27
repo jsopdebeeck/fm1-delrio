@@ -150,13 +150,14 @@ static int inst_in(uint32_t i, uint32_t mode)   /* a row of the kit's, or of the
 static uint32_t row_inst(uint32_t k, uint32_t row) { return ROW_INST[rhy_mode(k) == MODE_BERIMBAU][row]; }   /* rhythm k's */
 static const char *const NOTE_ABC[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 enum { CLICK_OFF, CLICK_REC, CLICK_ON };
+enum { CIN_NEVER, CIN_REC, CIN_ALWAYS };
 #define SET_MAGIC 0x39534452u            /* "RDS9": the settings record; another magic loads defaults (0.8's
                                           * still loads: the store gives its first sizeof bytes) */
 typedef struct {
     uint32_t magic;
     uint8_t rhythm, inst, page;          /* the rhythm and the instrument shown (the kit's, or the berimbau's) */
     uint8_t click;                       /* the metronome: off, while recording (and counting in), always */
-    uint8_t countin;                     /* REC from a stop counts a bar in first */
+    uint8_t countin;                     /* a bar counted in first, from a stop: CIN_NEVER, REC, PLAY too */
     uint8_t lights;                      /* the empty steps' lights: 1 low, 2 high */
     uint8_t fixed;                       /* the keys' velocity ignored: every stroke at 100 */
     uint8_t bend;                        /* the udu's bass key pressed all the way: this many semitones lower, 0 .. 6 */
@@ -770,6 +771,7 @@ void app_say(const char *a, const char *b)
 static void say_inst(const char *a, const char *b) { app_say(a, b); }   /* (an instrument's, or about one) */
 
 static void drone_words(char *t);
+static int rhythm_changed(uint32_t k);
 
 /* a screen reader that has just started listening (or asks) hears the whole screen */
 static void speak(void)
@@ -785,7 +787,7 @@ static void speak(void)
         text_cat(t, shown()->name);
         text_cat(t, ". ");
         text_cat(t, rhythm_name(set.rhythm));
-        text_cat(t, ", ");
+        text_cat(t, rhythm_changed(set.rhythm) ? ", CHANGED, " : ", ");
         int_text(cur()->beats, n);
         text_cat(t, n);
         text_cat(t, bpm_per(cur()) == 2u ? " COUNTS, " : " BEATS, ");
@@ -900,8 +902,8 @@ static void rhythm_shown_fit(void)
     changed();
 }
 
-/* a rhythm chosen: a written one comes as it is written (its steps, swing and strokes: what was changed in it is
- * gone; its tempo as it was last set); a FREE one as the player left it. Playing, it comes in on the next bar's
+/* a rhythm chosen: as it is written, or as the player left it if they changed it (its steps, swing and strokes stay
+ * changed until the FM-1 is off, SAVE puts them in a FREE place, or rhythm_back; its tempo is the one last set). Playing, it comes in on the next bar's
  * first step (the one playing chosen again: it stays). Said: PRESET over its name, large, and NEXT under it while it
  * waits for its bar */
 static void rhythm_select(uint32_t k)
@@ -910,13 +912,13 @@ static void rhythm_select(uint32_t k)
     if (seq.playing && !seq.count && seq.step >= 0) {
         seq.next = 0;
         if (k != set.rhythm) {
-            if (!RDEF[k].free)
+            if (!RDEF[k].free && !rhythm_changed(k))
                 rhythm_default(k);
             seq.next = (uint8_t)(k + 1u);
         }
         app_say(rhythm_name(k), k == set.rhythm ? "" : "NEXT");
     } else {
-        if (!RDEF[k].free)
+        if (!RDEF[k].free && !rhythm_changed(k))
             rhythm_default(k);
         for (i = 0; i < NROW; i++)       /* (a stroke recorded ahead was the old rhythm's) */
             seq.skip[i] = 0;
@@ -1120,7 +1122,7 @@ static void knob_text(uint32_t k, char *t)
             text_cat(t, "OFF");
         break;
     case KN_CLICK: text_cat(t, set.click == CLICK_OFF ? "OFF" : set.click == CLICK_REC ? "REC" : "ALWAYS"); break;
-    case KN_COUNT: text_cat(t, set.countin ? "1 BAR" : "OFF"); break;
+    case KN_COUNT: text_cat(t, set.countin == CIN_NEVER ? "OFF" : set.countin == CIN_REC ? "REC" : "ALWAYS"); break;
     case KN_LIGHT: text_cat(t, set.lights == 1u ? "LOW" : "HIGH"); break;
     case KN_VEL: text_cat(t, set.fixed ? "FIXED" : "KEYS"); break;
     case KN_CABACA:
@@ -1176,7 +1178,7 @@ static void knob_turn(uint32_t k, int32_t d)
     case KN_WIRES: s->wires = fm_clampf(s->wires + 0.05f * (float)d, 0.0f, 1.0f); break;
     case KN_BEND: set.bend = (uint8_t)clamp((int32_t)set.bend + d, 0, 6); break;
     case KN_CLICK: set.click = (uint8_t)clamp((int32_t)set.click + (d > 0 ? 1 : -1), CLICK_OFF, CLICK_ON); break;
-    case KN_COUNT: set.countin ^= 1u; break;
+    case KN_COUNT: set.countin = (uint8_t)clamp((int32_t)set.countin + (d > 0 ? 1 : -1), CIN_NEVER, CIN_ALWAYS); break;
     case KN_LIGHT: set.lights = (uint8_t)(set.lights == 1u ? 2u : 1u); break;
     case KN_VEL: set.fixed ^= 1u; break;
     case KN_CABACA: set.cabaca = (uint8_t)clamp((int32_t)set.cabaca + 5 * d, 0, 100); break;
@@ -1396,6 +1398,23 @@ static int rhythm_changed(uint32_t k)
         if (((const uint8_t *)&now)[i] != ((const uint8_t *)o)[i])
             return 1;
     return 0;
+}
+
+/* the rhythm shown, changed, back as it is written (a FREE place's: as it is saved) */
+static void rhythm_back(void)
+{
+    uint32_t k = set.rhythm, f;
+    seq.next = 0;
+    if (RDEF[k].free) {
+        f = plat_lock();
+        rhy[k] = *kept(k);
+        plat_unlock(f);
+    } else
+        rhythm_default(k);
+    count_fit();
+    rhythm_shown_fit();
+    app_say(rhythm_name(k), RDEF[k].free ? "AS SAVED" : "AS WRITTEN");
+    ui.msg_until = plat_ms() + RHY_SAY_MS;
 }
 
 static int save_all(void)
@@ -1749,6 +1768,8 @@ static void list_choose(void)
     ui.list_on = 0;
     if (drone())
         drone_preset(i);
+    else if (list_rhythm(i) == set.rhythm && rhythm_changed(set.rhythm))
+        rhythm_back();                   /* (the one shown chosen again) */
     else
         rhythm_select(list_rhythm(i));
 }
@@ -1850,7 +1871,7 @@ static void ladainha_press(void)
         if (set.rhythm != R_RODA)
             rhythm_select(R_RODA);
         if (!seq.playing)
-            seq_start(0);
+            seq_start(set.countin == CIN_ALWAYS);
         seq.lad_rows = 0;
         seq.lad_step = seq.lad_bar = 0;
         seq.lad = 1;
@@ -2074,7 +2095,7 @@ static void button(uint32_t b)
     switch (b) {
     case B_PLAY:
         if (!seq.playing)
-            seq_start(0);
+            seq_start(set.countin == CIN_ALWAYS);
         else
             play_stop();
         ui.redraw = 1;
@@ -2084,7 +2105,7 @@ static void button(uint32_t b)
             seq.rec = 0;
         else {
             if (!seq.playing)
-                seq_start(set.countin);
+                seq_start(set.countin != CIN_NEVER);
             seq.rec = 1;
         }
         ui.redraw = 1;
@@ -2315,7 +2336,7 @@ void app_input_only(void) { input(); }
 /* The screen's rules: the greys for its structure (rules, empty steps, labels), white for values (a list's line,
  * SETUP's too), an instrument's or a drone's colour only for it (its name, its steps, its bars, the band, a drone's
  * presets, its rule under a rhythm's name), the accent (C_HI) only for what waits (a message's word, the rhythm coming
- * in at the next bar, the place SAVE will write); green playing, red recording. No text under FONT_B. */
+ * in at the next bar, the place SAVE will write, a changed rhythm's dot: not saved); green playing, red recording. No text under FONT_B. */
 #define C_BOX RGB(20, 22, 26)
 #define C_REC RGB(240, 60, 50)
 #define C_GO RGB(90, 210, 110)
@@ -2379,6 +2400,13 @@ static void battery_mark(void)
         cv_rect(213 + i * 6, 14, 5, 7, C_GRAY);
 }
 
+#define DOT_W 13                         /* with its gap */
+static void dot(int32_t x, int32_t y, uint16_t c)   /* a rhythm changed, not saved: beside its name */
+{
+    cv_rect(x, y + 1, 8, 6, c);
+    cv_rect(x + 1, y, 6, 8, c);
+}
+
 /* a title, large; one too long for its room, smaller. Its room: the whole width, but when the top right is taken for
  * long (the battery low, a bar counted in). A large title reaching the battery's place (title_wide) goes without it,
  * the few seconds it would show */
@@ -2395,7 +2423,7 @@ static int32_t title(const char *t, uint16_t rgb, int32_t room)
 
 /* the header: the rhythm large, in white (the one coming in at the next bar, in the accent); the page's title; on
  * SOUND the instrument in its colour (grey while muted). Top right: the beats to go counting in, large on
- * red; else the battery. Its rule: thick, in a drone's colour while it sounds under another page */
+ * red (PLAY's: on green); else the battery. Its rule: thick, in a drone's colour while it sounds under another page */
 static void header(void)
 {
     const rhythm_t *r = cur();
@@ -2409,7 +2437,12 @@ static void header(void)
         if (drone_on())                 /* sounding: the green triangle, left of the battery */
             play_mark(190, 10);
     } else if (set.page == PG_HOME) {
-        title(rhythm_name(rhythm_shown()), seq.next ? C_HI : C_WHITE, title_room());
+        int ch = rhythm_changed(rhythm_shown());
+        int32_t x = title(rhythm_name(rhythm_shown()), seq.next ? C_HI : C_WHITE, title_room() - (ch ? DOT_W - 4 : 0));
+        if (ch) {
+            dot(x + 5, 15, C_HI);
+            title_wide = x + DOT_W > 8 + TITLE_ROOM;
+        }
     } else {
         int muted = (int)(r->mute >> set.inst & 1u);
         cv_text(8, 2, &FONT_L, shown()->name, muted ? C_DIM : shown()->rgb);
@@ -2417,7 +2450,7 @@ static void header(void)
     if (seq.count) {                     /* counting in: the beats to go */
         char t[8];
         int_text((int32_t)((seq.count + r->div - 1u) / r->div), t);
-        cv_rect(202, 0, 38, 36, C_REC);
+        cv_rect(202, 0, 38, 36, seq.rec ? C_REC : C_GO);
         text_c(221, 2, &FONT_L, t, C_BLACK);
     } else if (!title_wide && battery_shown())
         battery_mark();
@@ -2469,7 +2502,7 @@ static void draw_steps(void)
 }
 
 /* the footer: the tempo large, the time signature, the instrument shown, and what it is doing (a green
- * triangle playing, a red dot recording or counting in, a white square stopping on the bar) */
+ * triangle playing, a red dot recording, a white square stopping on the bar) */
 static void footer(void)
 {
     const rhythm_t *r = cur(), *n = &rhy[rhythm_shown()];   /* (the one coming in at the next bar, in the accent) */
@@ -2482,7 +2515,7 @@ static void footer(void)
     meter_text(n, t);
     cv_text(x + 8, 205, &FONT_B, t, seq.next ? C_HI : C_WHITE);
     cv_text(210 - text_w(&FONT_B, name), 205, &FONT_B, name, r->mute >> set.inst & 1u ? C_DIM : shown()->rgb);
-    if (seq.count || seq.rec) {
+    if (seq.rec) {
         cv_rect(218, 205, 14, 14, C_REC);
         cv_rect(218, 205, 2, 2, C_BLACK);    /* the corners off: a dot */
         cv_rect(230, 205, 2, 2, C_BLACK);
@@ -2627,14 +2660,16 @@ static void draw_list(void)
     char t[8];
     for (o = lo; o <= hi; o++) {
         uint32_t i = (uint32_t)(((int32_t)ui.list_i + o + n * 3) % n);
-        int32_t y = 44 + (o + 2) * 38;
+        int32_t y = 44 + (o + 2) * 38, x;
         uint16_t fg = o ? C_GRAY : C_BLACK;
         const felucca_font_t *f = o ? &FONT_B : &FONT_M;
         if (!o)
             cv_rect(6, y, 230, 34, col);
         if (i == list_now())
             cv_rect(0, y, 3, 34, C_GRAY);
-        cv_text(14, y + (o ? 9 : 5), f, list_name(i), fg);
+        x = cv_text(14, y + (o ? 9 : 5), f, list_name(i), fg);
+        if (!drone() && !ui.list_save && rhythm_changed(list_rhythm(i)))
+            dot(x + 5, y + 13, o ? C_HI : C_BLACK);
         list_value(i, t);
         if (t[0])
             cv_text(228 - text_w(f, t), y + (o ? 9 : 5), f, t, fg);
@@ -2876,7 +2911,7 @@ static void settings_default(void)
     set.inst = 0;
     set.page = PG_HOME;
     set.click = CLICK_REC;
-    set.countin = 1;
+    set.countin = CIN_REC;
     set.lights = 2;
     set.fixed = 0;
     set.bend = 3;
@@ -2914,7 +2949,7 @@ void app_init(void)
     ok = plat_store_load(OBJ_SETTINGS, &set, sizeof set) >= (int)SET_V09 && set.magic == SET_MAGIC
              && set.rhythm < NRHY && set.other_rhythm < NRHY && rhy_mode(set.rhythm) != rhy_mode(set.other_rhythm)
              && set.page < NPAGES && set.click <= CLICK_ON
-             && set.countin <= 1u && set.lights >= 1u && set.lights <= 2u && set.fixed <= 1u && set.bend <= 6u
+             && set.countin <= CIN_ALWAYS && set.lights >= 1u && set.lights <= 2u && set.fixed <= 1u && set.bend <= 6u
              && set.mode < NMODES && set.tp_sa < 12u && set.tp_first < 3u && set.tp_high <= 1u && set.tp_cycle >= 20u
              && set.tp_cycle <= 80u && set.tp_level <= 100u && set.sh_level <= 100u && set.sh_bellows <= 100u
              && set.sh_notes < 1u << NKEYS && set.tp_preset < NTP && set.tp_jawari <= 100u && set.sh_kind < NSH && set.sh_root < NKEYS
@@ -3082,6 +3117,8 @@ int app_expect(const char *what, int *got)
         *got = (int)dr_active();
     else if (!strcmp(what, "click"))
         *got = set.click;
+    else if (!strcmp(what, "changed"))   /* the rhythm shown is changed, not saved */
+        *got = rhythm_changed(rhythm_shown());
     else if (!strcmp(what, "countin"))
         *got = set.countin;
     else if (what[0] == 's' && what[1] >= '0' && what[1] <= '9')   /* sN: the instrument's stroke at step N */

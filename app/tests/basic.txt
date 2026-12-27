@@ -1476,3 +1476,103 @@ wait 1800
 expect msg 1
 wait 300
 expect msg 0
+
+# a rhythm changed stays so when another is chosen, and says so; chosen again in LFO's list, it is back as written
+reboot
+wait 9600
+turn ALGO -9
+turn ALGO 1
+turn ALGO -1
+wait 1700
+expect rhythm 0
+expect changed 0
+# (the maracas, shown since: their step 2 taken away)
+expect inst 4
+expect s2 1
+tapkey w2
+expect s2 0
+expect changed 1
+turn PRESET 1
+wait 1700
+expect rhythm 1
+expect changed 0
+turn PRESET -1
+wait 1700
+expect rhythm 0
+expect changed 1
+turn SELECT -2
+expect inst 4
+expect s2 0
+# (playing too)
+tap PLAY
+wait 300
+turn PRESET 1
+wait 4500
+expect rhythm 1
+turn PRESET -1
+wait 4500
+expect rhythm 0
+turn SELECT -2
+expect inst 4
+expect s2 0
+tap PLAY
+tap PLAY
+wait 1200
+tap LFO
+wait 100
+press LFO
+wait 600
+release LFO
+expect list 0
+expect rhythm 0
+expect changed 0
+expect s2 1
+# (a mute is no change: gone when it is chosen again, as before)
+tap SEL
+expect muted 1
+expect changed 0
+turn PRESET 1
+wait 200
+turn PRESET -1
+expect muted 0
+wait 1700
+# COUNT-IN: OFF, REC, ALWAYS (PLAY too)
+tap GLO
+turn K2 -3
+expect countin 0
+turn K2 1
+expect countin 1
+tap HOME
+tap PLAY
+wait 50
+expect count 0
+tap PLAY
+tap PLAY
+tap GLO
+turn K2 1
+expect countin 2
+turn K2 1
+expect countin 2
+tap HOME
+tap PLAY
+wait 50
+expect playing 1
+expect rec 0
+expect count >0
+expect step -1
+wait 2100
+expect count 0
+expect step >-1
+tap PLAY
+tap PLAY
+wait 200
+tap REC
+wait 50
+expect count >0
+expect rec 1
+tap PLAY
+expect playing 0
+tap GLO
+turn K2 -1
+expect countin 1
+tap HOME

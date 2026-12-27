@@ -39,7 +39,7 @@ void app_say(const char *a, const char *b);   /* a short message on the screen a
  * berimbau's page, halved there), rise (the tempo rising), lad / ladrows (the ladainha: 1
  * its base, 2 the chula; the rows that have come in), vreq (VIRADA waits for its bar), vary (the rows varying this bar),
  * vph (the gunga's sourced phrase), gourd (the berimbau shown's gourd, % closed), next (a rhythm chosen waits for its
- * bar), stopat (PLAY waits for the bar's first step), bpmnow (the tempo playing, whole BPM), dronebg (the drone sounding,
+ * bar), changed (the rhythm shown is changed, not saved), stopat (PLAY waits for the bar's first step), bpmnow (the tempo playing, whole BPM), dronebg (the drone sounding,
  * shown or not) */
 #define APP_HOST_EXPECT
 int app_expect(const char *what, int *got);

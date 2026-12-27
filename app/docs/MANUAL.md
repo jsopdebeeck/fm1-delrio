@@ -47,10 +47,10 @@ What DelRio saved may be lost. An FM-1 that doesn't start can be recovered too: 
 
 | Part | What it shows |
 | --- | --- |
-| Top | The rhythm's name; in the accent colour while it waits for its bar. A drone sounding under the rhythm: the rule under the name, in the drone's colour. |
+| Top | The rhythm's name; in the accent colour while it waits for its bar. An amber dot beside it: you have changed this rhythm, and not saved it. A drone sounding under the rhythm: the rule under the name, in the drone's colour. |
 | Panel | What a knob or a button changes, said large for a second (a rhythm's name, a second and a half): its title, its value, its bar where it has a range. It sits under the name, over the first steps; a key, PLAY, REC or a page's button takes it away at once. SELECT: SELECT INSTRUMENT over the instrument's name. PRESETS: PRESET over the rhythm's name, NEXT under it while it waits for its bar. |
 | Steps | The instrument shown: a row a beat, its steps across. A stroke fills its step in the instrument's colour, dimmer when soft, with its name where it fits, else its letter. A small letter before it: a flam. The step sounding has a white frame. On a bar longer than the keys, a white mark at the left shows the rows on them. |
-| Footer | The tempo, the bar's time signature and the instrument shown, in its colour. At the right: a green triangle playing, a red dot recording or counting in, a white square stopping on the bar. Counting in: the beats to go, large on red, top right. |
+| Footer | The tempo, the bar's time signature and the instrument shown, in its colour. At the right: a green triangle playing, a red dot recording, a white square stopping on the bar. Counting in: the beats to go, large, top right, on red for REC, on green for PLAY. |
 | Bottom row | The page's instruments in three letters, always in the same order: DJE CAJ UDU CLA MAR TRI, or GUN MED VIO CAX PAN ATA AGO RCO (the reco-reco). In their colour when they play in the rhythm, grey letters on the dark when not, white as they strike, grey when muted; the one shown taller. |
 | Battery | Top right: three bars, the outline red when it is empty; USB while a computer powers the FM-1. For 5 s after the opening, 3 s after HOME or FX, and all the time with one bar left or none. A name that needs its place is shown large without it. |
 
@@ -92,7 +92,7 @@ The 11 black keys play the instruments, harder is louder, grouped as the keys ar
 | Button | What it does |
 | --- | --- |
 | PLAY | Loops the rhythm. Playing: stops on the next bar's first beat, its strokes the last. Again: stops at once. |
-| REC | Records what the black keys play, each stroke onto the nearest step, over what is there. From a stop, a bar is counted in first. Again: stops recording, and the loop goes on. |
+| REC | Records what the black keys play, each stroke onto the nearest step, over what is there. From a stop, a bar is counted in first (SETUP, COUNT-IN). Again: stops recording, and the loop goes on. |
 | SEL | Mutes the instrument shown, or brings it back. |
 | EDIT | Twice within 2 s: clears the instrument's steps. |
 | SEQ | Taps the tempo: two taps or more, less than 1.5 s apart. Held while playing: the tempo rises (Rhythms). |
@@ -120,12 +120,12 @@ The 11 black keys play the instruments, harder is louder, grouped as the keys ar
 | Knob | HOME | SETUP (GLO) |
 | --- | --- | --- |
 | KNOB 1 | TEMPO: 40 to 240 BPM; on the berimbau's page, 20 to 120. | CLICK: OFF, REC (recording and counting in), ALWAYS. |
-| KNOB 2 | STEPS: 2, 3 or 4 a beat. | COUNT-IN: OFF, 1 BAR. |
+| KNOB 2 | STEPS: 2, 3 or 4 a beat. | COUNT-IN, a bar of clicks from a stop: OFF, REC (before recording), ALWAYS (before PLAY too). |
 | KNOB 3 | SWING: 0 to 100 %, with 2 or 4 steps a beat. | LIGHTS: the keys', LOW or HIGH. |
 | KNOB 4 | HUMAN: 0 to 100 %, the strokes up to 12 ms late and 30 % softer. | VELOCITY: KEYS, or FIXED (every stroke at 100). |
 
 ![The djembe's SOUND page: K1 LEVEL 85%, K2 TUNE 0, K3 DECAY 100%, each with its bar](img/screen-settings.png "ENV: the instrument's SOUND page")
-![The SETUP page: K1 CLICK REC, K2 COUNT-IN 1 BAR, K3 LIGHTS HIGH, K4 VELOCITY KEYS](img/screen-setup.png "GLO: SETUP")
+![The SETUP page: K1 CLICK REC, K2 COUNT-IN REC, K3 LIGHTS HIGH, K4 VELOCITY KEYS](img/screen-setup.png "GLO: SETUP")
 
 Each instrument's SOUND page (ENV) has only what a player of it can change:
 
@@ -174,8 +174,9 @@ Where they come from: [the README](https://github.com/jsopdebeeck/fm1-delrio#the
 
 - **Choosing.** ALGORITHM chooses the beats; PRESETS goes round the rhythms with those beats, then your own. A FREE
   place shows only when it holds a rhythm.
-- **As it is written.** A written rhythm comes as it is written, at its tempo as last set. What you change in it lasts
-  until you choose another; to keep it, SAVE it in a FREE place.
+- **As it is written.** A written rhythm comes as it is written, at its tempo as last set. What you change in it stays
+  until the FM-1 is off, even when you choose another; to keep it, SAVE it in a FREE place. To have it back as it is
+  written: LFO, then LFO held on it.
 - **On the bar.** A rhythm chosen while one plays comes in on the next bar's first beat. A tempo set while playing
   glides there over a bar; a tapped one is there at once.
 - **Its tempo.** Each rhythm keeps its tempo: set it once, and it comes back at it, away and back.
@@ -289,7 +290,7 @@ on its page.
 
 **PLAY doesn't stop at once:** it stops on the next bar's first beat. Press it again to stop now.
 
-**A rhythm has lost its changes:** a written rhythm comes back as written when you choose it again. SAVE it in a FREE
+**A rhythm has lost its changes:** a written rhythm comes back as written when the FM-1 starts. SAVE it in a FREE
 place first.
 
 **A FREE place isn't there:** PRESETS and LFO show only the places that hold a rhythm. SAVE's list shows them all.
