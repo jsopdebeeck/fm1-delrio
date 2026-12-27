@@ -619,7 +619,7 @@ static struct {
     uint16_t msg_bar_rgb;                /* in this colour (0: white) */
     uint32_t keys, btn;
     uint8_t keypage;                     /* the white keys' page of steps */
-    uint32_t clear_t;                    /* EDIT once: a second press within 2 s clears the instrument */
+    uint32_t clear_t;                    /* EDIT once: a second press within EDIT_MS clears the instrument */
     uint32_t tap[4];                     /* SEQ's last taps */
     uint8_t ntap;
     uint32_t hits_seen[NINST], lit_until[NINST];   /* a pad lights when its instrument sounds */
@@ -720,6 +720,7 @@ static void meter_text(const rhythm_t *r, char *t)   /* "4/4" */
     text_cat(t, meter_low(r) == 8u ? "/8" : "/4");
 }
 
+#define EDIT_MS 2000u                    /* EDIT once: a second press this soon clears (its message stays as long) */
 #define SAY_MS 1000u                     /* what is said stays this long: a second (the page under it is what is played) */
 
 /* a change on the screen, large, for a moment, in a panel over the page (draw_say): its title, its value under it, a
@@ -840,6 +841,15 @@ static void keypage_fit(void)
         ui.keypage = (uint8_t)(npages(cur()) - 1u);
 }
 
+/* the bar changed while one is counted in: the new one is counted in, from its first beat */
+static void count_fit(void)
+{
+    uint32_t f = plat_lock();
+    if (seq.playing && seq.count)
+        seq.count = nsteps(cur());
+    plat_unlock(f);
+}
+
 static void div_step(int32_t d)
 {
     rhythm_t *r = cur();
@@ -848,6 +858,7 @@ static void div_step(int32_t d)
     if (v == r->div)
         return;
     r->div = (uint8_t)v;
+    count_fit();
     keypage_fit();
     changed();
     int_text(v, t);
@@ -911,6 +922,7 @@ static void rhythm_select(uint32_t k)
             seq.skip[i] = 0;
         set.rhythm = (uint8_t)k;
         seq.jump = 1;
+        count_fit();
         rhythm_shown_fit();
         app_say(rhythm_name(k), "");
     }
@@ -1293,6 +1305,7 @@ static uint32_t pad_row(uint32_t b, uint32_t *art)
 }
 
 static void ladainha_press(void);
+static int save_list(void);
 
 static void pad_key(uint32_t b, uint32_t k)
 {
@@ -1300,7 +1313,8 @@ static void pad_key(uint32_t b, uint32_t k)
     int32_t s;
     msg_end();
     if (row == PAD_VIRADA && flam_held()) {
-        ladainha_press();
+        if (!save_list())                /* (the rhythm stays while it is being saved) */
+            ladainha_press();
         return;
     }
     if (row == PAD_VIRADA) {             /* the berimbau shown varies the next bar */
@@ -1741,11 +1755,14 @@ static void list_choose(void)
 
 /* SAVE: the settings, then, a rhythm changed, the list of the mode's FREE places, to choose where it goes (the place
  * it is on, or the first empty one, shown first); KNOB 3 goes through it, SAVE again puts it there, a page button
- * leaves it */
+ * leaves it. A rhythm chosen that waits for its bar no longer comes in: the one saved would be that one */
 static void save_press(void)
 {
-    int changed_now = rhythm_changed(set.rhythm);
-    uint32_t i, n;
+    int changed_now;
+    uint32_t i, n, f = plat_lock();
+    if ((changed_now = rhythm_changed(set.rhythm)))
+        seq.next = 0;
+    plat_unlock(f);
     if (!save_all() || !changed_now)
         return;
     set_dirty = 1;                       /* (the rhythm not saved yet: SAVE stays lit) */
@@ -1961,7 +1978,7 @@ static void solo_button(uint32_t b)
     case B_EDIT:                         /* the shruti: twice, every reed closed */
         if (set.mode != MODE_SHRUTI)
             break;
-        if (ui.clear_t && plat_ms() - ui.clear_t < 2000u) {
+        if (ui.clear_t && plat_ms() - ui.clear_t < EDIT_MS) {
             set.sh_notes = 0;
             ui.clear_t = 0;
             changed();
@@ -1970,6 +1987,7 @@ static void solo_button(uint32_t b)
         } else {
             ui.clear_t = plat_ms();
             app_say("EDIT AGAIN", "TO CLEAR");
+            ui.msg_until = ui.clear_t + EDIT_MS;
         }
         break;
     default:
@@ -2025,7 +2043,7 @@ static void solo_input(uint32_t keys, uint32_t btn)
               | (set_dirty ? 1u << B_SAVE : 0u);
     if (drone_on() || (seq.playing && (!seq.stop_at || (now / 150u) & 1u)))
         lit_btn |= LED_PLAY_GREEN;       /* (blinking: the rhythm stops on the bar's first step) */
-    if (ui.clear_t && now - ui.clear_t < 2000u)
+    if (ui.clear_t && now - ui.clear_t < EDIT_MS)
         lit_btn |= 1u << B_EDIT;
     if (list_shown())
         lit_btn |= 1u << B_LFO;
@@ -2078,7 +2096,7 @@ static void button(uint32_t b)
         ui.msg_rgb[0] = shown()->rgb;
         break;
     case B_EDIT:
-        if (ui.clear_t && plat_ms() - ui.clear_t < 2000u) {
+        if (ui.clear_t && plat_ms() - ui.clear_t < EDIT_MS) {
             for (i = 0; i < NSTEPS; i++)
                 r->step[set.inst][i] = 0;
             ui.clear_t = 0;
@@ -2088,6 +2106,7 @@ static void button(uint32_t b)
         } else {
             ui.clear_t = plat_ms();
             say_inst("EDIT AGAIN", "TO CLEAR");
+            ui.msg_until = ui.clear_t + EDIT_MS;
         }
         break;
     case B_SEQ:
@@ -2190,7 +2209,7 @@ static void input(void)
     hold_buttons(btn);
     {   /* the udu's bass key pressed: its bass lower, as far as the pressure goes (the palm closing the opening) */
         uint32_t uk = BLACK[UDU_BASS_PAD];
-        float b = !berimbau() && (keys >> uk & 1u) ? -(float)set.bend * (float)touch_pressure(uk) * (1.0f / 127.0f)
+        float b = !berimbau() && !drone() && (keys >> uk & 1u) ? -(float)set.bend * (float)touch_pressure(uk) * (1.0f / 127.0f)
                                                    : 0.0f;
         if (b != ui.bend) {
             ui.bend = b;
@@ -2275,7 +2294,7 @@ static void input(void)
         lit_btn |= 1u << B_REC;
     if (r->mute >> set.inst & 1u)
         lit_btn |= 1u << B_SEL;
-    if (ui.clear_t && now - ui.clear_t < 2000u)
+    if (ui.clear_t && now - ui.clear_t < EDIT_MS)
         lit_btn |= 1u << B_EDIT;
     if (ui.rise || (seq.playing && (int32_t)(ui.beat_until - now) > 0))
         lit_btn |= 1u << B_SEQ;

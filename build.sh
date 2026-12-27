@@ -23,6 +23,10 @@ case " $* " in *" --web "*)
 esac
 [ -f base/tools/build.py ] || { echo "build.sh: no fm1-base in base/ (git submodule update --init --recursive)"; exit 1; }
 "$PY" -c 'import PIL' 2>/dev/null || { echo "build.sh: $PY has no Pillow (python3 -m venv ~/.venvs/fm1 && ~/.venvs/fm1/bin/pip install Pillow numpy)"; exit 1; }
+# fm1-base's newer fix, for the commit base/ is pinned at (patches/): put in once, into the submodule's files only
+if grep -q '== 0x856014u;' base/device/main_fm1.c; then
+	patch -s -p1 -d base < patches/flash-uc25hq80.patch || { echo "build.sh: patches/flash-uc25hq80.patch does not apply"; exit 1; }
+fi
 if [ "$1" = "--site" ]; then
 	V="${2:-0.1}"
 	"$0" --release "$V"

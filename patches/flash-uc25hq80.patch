@@ -1,0 +1,18 @@
+The newer FM-1s' flash part (UC25HQ80, JEDEC B36014, units sold since autumn 2026) taken as the stock Puya is, else
+their saves stay in RAM and the update loader never starts. From fm1-base e75b072 (Charles Vestal, 2026-11-04,
+MPL-2.0), for the older fm1-base this repository pins; build.sh applies it. To remove once base/ is at e75b072 or later.
+
+--- a/device/main_fm1.c
++++ b/device/main_fm1.c
+@@ -714,7 +714,10 @@
+                                                     /* then 1.38 V (fm1_sys.h). At the boot loader's, flash fetches
+                                                      * come back corrupted under load: the radio's trim crashed
+                                                      * CTL-1 0.6 s into most Bluetooth starts */
+-        flash_ok = FL_FAR(fl_jedec_ram)() == 0x856014u;   /* the expected 1 MiB part, else RAM only */
++        {
++            uint32_t id = FL_FAR(fl_jedec_ram)();
++            flash_ok = id == 0x856014u || id == 0xB36014u;   /* the known 1 MiB parts (Puya, UC25HQ80), else RAM only */
++        }
+         irq_restore(f);
+         if (flash_ok) {
+ #if FM1B_BACKUP

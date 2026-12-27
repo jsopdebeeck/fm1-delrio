@@ -1403,3 +1403,76 @@ expect msg 1
 wait 1200
 expect msg 0
 turn SELECT -1
+
+# a review's: SAVE's list keeps the rhythm changed: one chosen that waited for its bar no longer comes in
+tap HOME
+wait 300
+reboot
+wait 9600
+turn SELECT 1
+turn SELECT -1
+turn ALGO -9
+turn ALGO 2
+wait 1700
+expect rhythm 13
+expect div 4
+tap PLAY
+wait 900
+tapkey w1
+tapkey w3
+turn PRESET 1
+expect next 1
+tap SAVE
+wait 50
+expect savelist 1
+expect next 0
+wait 4000
+expect rhythm 13
+expect savelist 1
+tap SAVE
+wait 100
+expect savelist 0
+expect beats 4
+expect div 4
+tap PLAY
+tap PLAY
+wait 1200
+# the udu's bass key held into a drone's page: its bass glides back
+turn ALGO -9
+wait 1700
+key b5 down 100 127
+wait 400
+expect bend <-10
+tap FX
+expect mode 2
+wait 400
+expect bend 0
+key b5 up
+tap HOME
+wait 1200
+expect mode 0
+# the bar changed while it is counted in: the new one is counted in
+turn ALGO 2
+wait 1700
+expect beats 4
+tap GLO
+turn K2 1
+tap HOME
+expect countin 1
+tap REC
+wait 100
+expect count >8
+turn ALGO -1
+expect beats 3
+turn ALGO -1
+expect beats 2
+expect count <9
+tap PLAY
+tap PLAY
+wait 1700
+# EDIT AGAIN stays on the screen as long as a second press clears
+tap EDIT
+wait 1800
+expect msg 1
+wait 300
+expect msg 0
